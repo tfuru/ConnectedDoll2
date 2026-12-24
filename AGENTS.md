@@ -11,8 +11,12 @@ EasyEDA Pro APIスキルを使用して回路設計・基板設計を行う場�
    - 目的のプロジェクトが既に開いている場合は新規作成せず、そのプロジェクトをそのままアクティブにする。開いていない場合のみ新規作成を実行する。
 2. **部品の検索とキャッシング**:
    - `README.md`等の仕様書に指定された LCSC Part No または型番で部品検索を行う。
+   - **JLCPCB CLI ツール (`board/scripts/jlcpcb.py`) の活用**: 部品のリアルタイム在庫・Basic/Preferred/Extended 区分・SMT/THT 判定・電気仕様・データシート取得には `./board/scripts/jlcpcb.py` を優先使用する（詳細は `board/scripts/README.md` を参照）。
+     - 一括在庫チェック: `./board/scripts/jlcpcb.py stock --from-readme --table-only`
+     - 代替部品検索: `./board/scripts/jlcpcb.py "<型番/キーワード>" --basic --smt-only --in-stock`
+     - 電気仕様・データシート確認: `./board/scripts/jlcpcb.py info <C番号> --easyeda --download-datasheet`
    - **在庫状況の確認**: 指定された部品の在庫がない（または不足している）場合は、速やかに電気的仕様・パッケージが同一で、在庫が豊富にある代替部品（JLCPCB PCBAサービスでの基本部品「Basic Part」を優先）を選定すること。代替部品を選定した場合は、仕様書（`README.md`）の該当箇所も合わせて更新すること。
-   - 検索・選定した部品の UUID は直ちにローカルのキャッシュファイルに保存し、以降のステップではキャッシュを優先的に読み込むこと。
+   - 検索・選定した部品の UUID および JLCPCB 情報は直ちにローカルのキャッシュファイル（`board/circuit/parts_cache.json`）に保存し、以降のステップではキャッシュを優先的に読み込むこと（`jlcpcb.py cache save` は既存の EasyEDA Pro `uuid` / `name` / `role` を非破壊で保持する）。
 3. **部品の配置とネット接続**:
    - キャッシュした部品UUIDから回路図上に部品を配置する。
    - **部品の重なり防止**: 回路図上のシンボルやピンが他の部品と重なって視認性や接続操作に支障が出ないよう、十分な間隔を空けて配置座標を決定すること。

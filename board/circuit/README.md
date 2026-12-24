@@ -3,7 +3,8 @@ XIAO ESP32C3 に TFカード, RTC, オーディオアンプ などを追加し�
 
 ## 部品
 JLCPCB にある部品を選定する 事とする   
-https://jlcpcb.com/parts
+https://jlcpcb.com/parts  
+※ 在庫一括チェック・代替品検索・データシート取得・BOM 概算見積は [board/scripts/README.md](../scripts/README.md)（`./board/scripts/jlcpcb.py stock --from-readme --table-only`）を利用できます。
 
 | 回路種類 | 部品名       | 型番                | パッケージ |  JLCPCB Part | 備考                    |
 | ---- | ---------- | ------------------- | ---- | ---- | ----------------------- |
