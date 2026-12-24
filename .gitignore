@@ -10,6 +10,9 @@
 board/firmware/.pio/
 board/firmware/.vscode/
 
+# Circuit datasheets (downloaded via board/scripts/jlcpcb.py)
+board/circuit/datasheets/
+
 # Flutter (app)
 app/.dart_tool/
 app/build/
