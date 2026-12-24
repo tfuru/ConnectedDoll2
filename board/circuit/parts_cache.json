@@ -1,34 +1,267 @@
 {
   "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
   "parts": {
-    "C19189385": { "uuid": "9a1bf3604cf84bd9a147a4c996e79ac0", "name": "XIAO ESP32C3", "role": "メインマイコン" },
-    "C4154882":  { "uuid": "73ec49379da74d77958f2a6c85900161", "name": "WS2812B", "role": "フルカラーLED" },
-    "C16214":    { "uuid": "d01cbf380da64006bd2828655d637543", "name": "DC-005 2.0", "role": "DCプラグコネクタ" },
-    "C78988":    { "uuid": "c81db3ccb66d4690ba39af40a5e3794c", "name": "SY8089AAAC", "role": "DCDC 3.3V" },
-    "C9900016766": { "uuid": "4e3c3305d58345c2a154ff170e27d45a", "name": "CD54", "role": "インダクタ 1.5μH (代替)" },
-    "C45783":    { "uuid": "9583d53cf848486a9d523fcaf153a729", "name": "CL31A226KOCLNNC", "role": "コンデンサ 22μF" },
-    "C23058":    { "uuid": "128070c50ff4463a83ebbe1740d84202", "name": "0603WAF4532T5E", "role": "抵抗 45.3kΩ" },
-    "C25804":    { "uuid": "b0602c6e20fc41faa226d9f001a9bead", "name": "0603WAF1002T5E", "role": "抵抗 10kΩ" },
-    "C2803346":  { "uuid": "7033b352ff5b4137be0407c30282a382", "name": "BSMD1206-110-16V", "role": "リセッタブルヒューズ (代替)" },
-    "C20917":    { "uuid": "1c95a10b7c4a4095b426799cbca7b1b2", "name": "AO3400A", "role": "Nch MOSFET (自動電源スイッチ)" },
-    "C2128":     { "uuid": "24f1572ddddb42c2abec3b14b1aeb99f", "name": "1N4148WS", "role": "高速スイッチングダイオード (ピーク検波)" },
-    "C52145699": { "uuid": "6d04600f9ae14491be7d4c9ee47da2c4", "name": "CJ74AHCT1G125R5N", "role": "レベルシフタ (代替)" },
-    "C23138":    { "uuid": "0a9f3a313c9145cf8517fd23769490cb", "name": "0603WAF3300T5E", "role": "抵抗 330Ω" },
-    "C15127":    { "uuid": "f58385f66b144586baef3753ba84f65d", "name": "AO3401A", "role": "逆流防止 MOSFET" },
-    "C2118":     { "uuid": "9d848fff4bde4d108a54913c639a862d", "name": "BZT52C5V1S", "role": "ツェナーダイオード 5.1V (代替)" },
-    "C25803":    { "uuid": "c728373c421046ff8f40bf82a79ee519", "name": "0603WAF1003T5E", "role": "抵抗 100kΩ" },
-    "C719027":   { "uuid": "1827079d297b4ca1bd76e8b231830350", "name": "DM3D-SF", "role": "TFカードコネクタ" },
-    "C107410":   { "uuid": "94a8b3c397ea498eb3e70ce0a3a39f8f", "name": "DS3231MZ+TRL", "role": "RTC" },
-    "C910544":   { "uuid": "e5f40ffea669479c9e4ca82cf40a08cc", "name": "MAX98357AETE+T", "role": "オーディオアンプ" },
-    "C470766":   { "uuid": "f95d5a7adad64263ad8220cf299a2808", "name": "RK10J11R0A0H", "role": "アナログ可変抵抗" },
-    "C79174":    { "uuid": "5d9bb2e524e049cb9f8752d9ab99a0af", "name": "EVQPUC02K", "role": "タクトスイッチ (横向きSMD)" },
-    "C131337":   { "uuid": "30e4e60376dc4414ba151b7f1f4fbd96", "name": "B2B-PH-K-S(LF)(SN)", "role": "スピーカー / 電源入力コネクタ (PH)" },
-    "C160388":   { "uuid": "9f54ca1e50e04fb3b21db15c9513c7ac", "name": "BM02B-SRSS-TB(LF)(SN)", "role": "スピーカーコネクタ (SH)" },
-    "C70381":    { "uuid": "e50687023ded48819c9ce6b3604f1feb", "name": "CR1220-2", "role": "電池ホルダー" },
-    "C14663":    { "uuid": "a299e4f29fd2469688f76621c3d59c4d", "name": "CL10B104KO8NNNC", "role": "パスコン 0.1μF" },
-    "C19702":    { "uuid": "9f83e90cf78c4f3396a8045b3e521dd5", "name": "CL21A106KOFNNNE", "role": "パスコン 10μF" },
-    "C96123":    { "uuid": "e2b83b74e6594adc95f5ed0233068d84", "name": "CL31A476MPHNNNE", "role": "バルクコンデンサ 47μF" },
-    "C22843":    { "uuid": "7c6df020bc8c4478aa7a7a61a4a04d18", "name": "0603WAF1501T5E", "role": "プルアップ抵抗 1.5kΩ (I2C)" },
-    "C27985153": { "uuid": "c46c18efdb6e48288fca43947ef672cf", "name": "HC-PZ200-8.7L-1x4PZ", "role": "NFC I2C 接続用 2.0mm 1x4P DIP ピンヘッダ" }
-  }
+    "C19189385": {
+      "uuid": "9a1bf3604cf84bd9a147a4c996e79ac0",
+      "name": "XIAO ESP32C3",
+      "role": "メインマイコン"
+    },
+    "C16214": {
+      "uuid": "d01cbf380da64006bd2828655d637543",
+      "name": "DC-005 2.0",
+      "role": "DCプラグコネクタ"
+    },
+    "C78988": {
+      "uuid": "c81db3ccb66d4690ba39af40a5e3794c",
+      "name": "SY8089AAAC",
+      "role": "DCDC 3.3V"
+    },
+    "C9900016766": {
+      "uuid": "4e3c3305d58345c2a154ff170e27d45a",
+      "name": "CD54",
+      "role": "インダクタ 1.5μH (代替)"
+    },
+    "C45783": {
+      "uuid": "9583d53cf848486a9d523fcaf153a729",
+      "name": "CL31A226KOCLNNC",
+      "role": "コンデンサ 22μF"
+    },
+    "C23058": {
+      "uuid": "128070c50ff4463a83ebbe1740d84202",
+      "name": "0603WAF4532T5E",
+      "role": "抵抗 45.3kΩ"
+    },
+    "C25804": {
+      "uuid": "b0602c6e20fc41faa226d9f001a9bead",
+      "name": "0603WAF1002T5E",
+      "role": "抵抗 10kΩ"
+    },
+    "C2803346": {
+      "uuid": "7033b352ff5b4137be0407c30282a382",
+      "name": "BSMD1206-110-16V",
+      "role": "リセッタブルヒューズ (代替)"
+    },
+    "C20917": {
+      "uuid": "1c95a10b7c4a4095b426799cbca7b1b2",
+      "name": "AO3400A",
+      "role": "Nch MOSFET (自動電源スイッチ)"
+    },
+    "C2128": {
+      "uuid": "24f1572ddddb42c2abec3b14b1aeb99f",
+      "name": "1N4148WS",
+      "role": "高速スイッチングダイオード (ピーク検波)"
+    },
+    "C52145699": {
+      "uuid": "6d04600f9ae14491be7d4c9ee47da2c4",
+      "name": "CJ74AHCT1G125R5N",
+      "role": "レベルシフタ (代替)"
+    },
+    "C23138": {
+      "uuid": "0a9f3a313c9145cf8517fd23769490cb",
+      "name": "0603WAF3300T5E",
+      "role": "抵抗 330Ω"
+    },
+    "C15127": {
+      "uuid": "f58385f66b144586baef3753ba84f65d",
+      "name": "AO3401A",
+      "role": "逆流防止 MOSFET"
+    },
+    "C2118": {
+      "uuid": "9d848fff4bde4d108a54913c639a862d",
+      "name": "BZT52C5V1S",
+      "role": "ツェナーダイオード 5.1V (代替)"
+    },
+    "C25803": {
+      "uuid": "c728373c421046ff8f40bf82a79ee519",
+      "name": "0603WAF1003T5E",
+      "role": "抵抗 100kΩ"
+    },
+    "C719027": {
+      "uuid": "1827079d297b4ca1bd76e8b231830350",
+      "name": "DM3D-SF",
+      "role": "TFカードコネクタ"
+    },
+    "C107410": {
+      "uuid": "94a8b3c397ea498eb3e70ce0a3a39f8f",
+      "name": "DS3231MZ+TRL",
+      "role": "RTC"
+    },
+    "C910544": {
+      "uuid": "e5f40ffea669479c9e4ca82cf40a08cc",
+      "name": "MAX98357AETE+T",
+      "role": "オーディオアンプ"
+    },
+    "C470766": {
+      "uuid": "f95d5a7adad64263ad8220cf299a2808",
+      "name": "RK10J11R0A0H",
+      "role": "アナログ可変抵抗"
+    },
+    "C79174": {
+      "uuid": "5d9bb2e524e049cb9f8752d9ab99a0af",
+      "name": "EVQPUC02K",
+      "role": "タクトスイッチ (横向きSMD)"
+    },
+    "C131337": {
+      "uuid": "30e4e60376dc4414ba151b7f1f4fbd96",
+      "name": "B2B-PH-K-S(LF)(SN)",
+      "role": "スピーカー / 電源入力コネクタ (PH)"
+    },
+    "C160388": {
+      "uuid": "9f54ca1e50e04fb3b21db15c9513c7ac",
+      "name": "BM02B-SRSS-TB(LF)(SN)",
+      "role": "スピーカーコネクタ (SH)"
+    },
+    "C70381": {
+      "uuid": "e50687023ded48819c9ce6b3604f1feb",
+      "name": "CR1220-2",
+      "role": "電池ホルダー"
+    },
+    "C14663": {
+      "uuid": "a299e4f29fd2469688f76621c3d59c4d",
+      "name": "CL10B104KO8NNNC",
+      "role": "パスコン 0.1μF"
+    },
+    "C19702": {
+      "uuid": "9f83e90cf78c4f3396a8045b3e521dd5",
+      "name": "CL21A106KOFNNNE",
+      "role": "パスコン 10μF"
+    },
+    "C96123": {
+      "uuid": "e2b83b74e6594adc95f5ed0233068d84",
+      "name": "CL31A476MPHNNNE",
+      "role": "バルクコンデンサ 47μF"
+    },
+    "C22843": {
+      "uuid": "7c6df020bc8c4478aa7a7a61a4a04d18",
+      "name": "0603WAF1501T5E",
+      "role": "プルアップ抵抗 / タッチIO保護抵抗 1.5kΩ (I2C・CN5)"
+    },
+    "C27985152": {
+      "uuid": "b2b6a46f1b584c6685bde0ff3ce623fe",
+      "name": "HC-PZ200-8.7L-1x3PZ",
+      "role": "タッチセンサー接続用 2.0mm 1x3P スルーホール (CN5 / DNP・フットプリントのみ)"
+    },
+    "C52917433": {
+      "uuid": "7ff4fdc2af54442aabc43ba6ee3a74ba",
+      "lcsc": "C52917433",
+      "mfr_part": "WS2812B-V6",
+      "brand": "Worldsemi",
+      "category": "LED Indication - Discrete",
+      "package": "SMD5050-4P",
+      "library_type": "Extended",
+      "is_basic": false,
+      "is_preferred": false,
+      "no_fee": false,
+      "assembly_type": "SMT",
+      "is_smt": true,
+      "stock": 248147,
+      "can_presale": 243976,
+      "component_source": "shop",
+      "moq": 5,
+      "loss_number": 2,
+      "min_purchase": 1,
+      "pre_min_purchase": 134,
+      "rohs": true,
+      "is_buyable": true,
+      "no_buy_reason": "",
+      "unit_price": 0.0855,
+      "prices": [
+        {
+          "min_qty": 1,
+          "max_qty": 49,
+          "price": 0.0855
+        },
+        {
+          "min_qty": 50,
+          "max_qty": 149,
+          "price": 0.0678
+        },
+        {
+          "min_qty": 150,
+          "max_qty": 999,
+          "price": 0.0585
+        },
+        {
+          "min_qty": 1000,
+          "max_qty": 1999,
+          "price": 0.051
+        },
+        {
+          "min_qty": 2000,
+          "max_qty": 4999,
+          "price": 0.0484
+        },
+        {
+          "min_qty": 5000,
+          "max_qty": -1,
+          "price": 0.0466
+        }
+      ],
+      "attributes": [
+        {
+          "name": "Operating Temperature",
+          "value": "-40℃~+85℃"
+        },
+        {
+          "name": "Wavelength - Dominant",
+          "value": "465nm~475nm、515nm~525nm、620nm~630nm"
+        },
+        {
+          "name": "Lamp Holder Type",
+          "value": "5mm x 5mm square LED"
+        },
+        {
+          "name": "Luminous Intensity",
+          "value": "200mcd~300mcd、300mcd~500mcd、600mcd~1cd"
+        },
+        {
+          "name": "Illumination Color",
+          "value": "Red, Green, Blue"
+        }
+      ],
+      "description": "-40℃~+85℃ 200mcd~300mcd、300mcd~500mcd、600mcd~1cd 465nm~475nm、515nm~525nm、620nm~630nm 5.0mm x 5.0mm square LED Red, green, blue SMD5050-4P LED Indication - Discrete ROHS",
+      "datasheet_url": "",
+      "datasheet_mirror_url": "",
+      "jlcpcb_url": "https://jlcpcb.com/partdetail/Worldsemi-WS2812BV6/C52917433",
+      "lcsc_url": "https://www.lcsc.com/product-detail/C52917433.html",
+      "alternatives": [],
+      "source": "jlcpcb",
+      "easyeda": {
+        "easyeda_std_uuid": "504571d4a6f444e3b342e64fedfc8146",
+        "easyeda_uuid": "504571d4a6f444e3b342e64fedfc8146",
+        "title": "WS2812B-V6",
+        "description": "",
+        "prefix": "LED?",
+        "smt": null,
+        "jlc_on_sale": true,
+        "footprint_title": "LED-SMD_4P-L5.0-W5.0-TL-A",
+        "footprint_uuid": "d2edfe63ce9e4b3eb334c8f042031261",
+        "model_3d": "",
+        "pin_count": 4,
+        "pins": [
+          {
+            "number": "1",
+            "name": "VDD"
+          },
+          {
+            "number": "2",
+            "name": "DOUT"
+          },
+          {
+            "number": "3",
+            "name": "VSS"
+          },
+          {
+            "number": "4",
+            "name": "DIN"
+          }
+        ],
+        "fetched_at": "2026-11-11T07:34:16.050Z"
+      },
+      "cached_at": "2026-12-24T07:16:00.730081+00:00",
+      "name": "WS2812B-V6",
+      "role": "フルカラーLED (代替)"
+    }
+  },
+  "updated_at": "2026-12-24T08:05:00+00:00"
 }
