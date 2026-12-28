@@ -9,8 +9,10 @@ bool HAL_IO::ignoreUntilRelease = false;
 bool HAL_IO::longPressHandled = false;
 bool HAL_IO::shortPressEvent = false;
 bool HAL_IO::longPressEvent = false;
+bool HAL_IO::suppressActive = false;
 unsigned long HAL_IO::lastRawChangeMs = 0;
 unsigned long HAL_IO::pressStartMs = 0;
+unsigned long HAL_IO::suppressUntilMs = 0;
 uint8_t HAL_IO::currentBrightness = 128;
 uint8_t HAL_IO::themeR = 79;   // デフォルト: インディゴ (Indigo: #4F46E5)
 uint8_t HAL_IO::themeG = 70;
@@ -30,8 +32,10 @@ void HAL_IO::init() {
   longPressHandled = false;
   shortPressEvent = false;
   longPressEvent = false;
+  suppressActive = false;
   lastRawChangeMs = millis();
   pressStartMs = lastRawChangeMs;
+  suppressUntilMs = 0;
 
   pixels.begin();
   
@@ -54,6 +58,7 @@ void HAL_IO::init() {
 void HAL_IO::update() {
   const unsigned long now = millis();
   const bool rawPressed = (digitalRead(PIN_TACT_SW) == LOW);
+  const bool suppressed = isTouchSuppressed();
 
   if (rawPressed != lastRawPressed) {
     lastRawPressed = rawPressed;
@@ -63,12 +68,15 @@ void HAL_IO::update() {
   if ((now - lastRawChangeMs) >= debounceDelay && rawPressed != stablePressed) {
     stablePressed = rawPressed;
     if (stablePressed) {
-      // 押下開始
+      // 押下開始（NFC 保護ウィンドウ中に始まった押下は離すまで無効化）
       pressStartMs = now;
       longPressHandled = false;
+      if (suppressed) {
+        ignoreUntilRelease = true;
+      }
     } else {
       // 離した瞬間
-      if (ignoreUntilRelease) {
+      if (ignoreUntilRelease || suppressed) {
         ignoreUntilRelease = false;
       } else if (!longPressHandled) {
         shortPressEvent = true;
@@ -78,7 +86,7 @@ void HAL_IO::update() {
   }
 
   // 3秒長押し判定（押したまま3秒経過した瞬間に発火し、離した時の短押しを抑制）
-  if (stablePressed && !ignoreUntilRelease && !longPressHandled) {
+  if (stablePressed && !ignoreUntilRelease && !suppressed && !longPressHandled) {
     if ((now - pressStartMs) >= longPressDelay) {
       longPressHandled = true;
       longPressEvent = true;
@@ -103,7 +111,41 @@ bool HAL_IO::isLongPressed() {
 }
 
 bool HAL_IO::isButtonHeld() {
-  return stablePressed && !ignoreUntilRelease;
+  return stablePressed && !ignoreUntilRelease && !isTouchSuppressed();
+}
+
+bool HAL_IO::isTouchRawActive() {
+  return lastRawPressed || stablePressed;
+}
+
+void HAL_IO::suppressCurrentTouch() {
+  shortPressEvent = false;
+  longPressEvent = false;
+  if (stablePressed || lastRawPressed) {
+    ignoreUntilRelease = true;
+    longPressHandled = false;
+  }
+}
+
+void HAL_IO::suppressTouchFor(unsigned long durationMs) {
+  suppressCurrentTouch();
+  const unsigned long now = millis();
+  const unsigned long targetUntil = now + durationMs;
+  if (!isTouchSuppressed() || static_cast<long>(targetUntil - suppressUntilMs) > 0) {
+    suppressUntilMs = targetUntil;
+    suppressActive = true;
+  }
+}
+
+bool HAL_IO::isTouchSuppressed() {
+  if (!suppressActive) {
+    return false;
+  }
+  if (static_cast<long>(millis() - suppressUntilMs) >= 0) {
+    suppressActive = false;
+    return false;
+  }
+  return true;
 }
 
 float HAL_IO::readVolume() {

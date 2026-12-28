@@ -147,8 +147,20 @@ bool HAL_NFC::isInitialized() {
     return initialized;
 }
 
-bool HAL_NFC::pollTag(NfcReadResult& out) {
+bool HAL_NFC::probeTagPresent() {
+    if (!initialized) {
+        return false;
+    }
+    s_units.update();
+    m5::nfc::a::PICC picc{};
+    return s_nfcA.request(picc.atqa);
+}
+
+bool HAL_NFC::pollTag(NfcReadResult& out, bool* outTagSeen) {
     out = NfcReadResult{};
+    if (outTagSeen) {
+        *outTagSeen = false;
+    }
     if (!initialized) {
         return false;
     }
@@ -159,6 +171,10 @@ bool HAL_NFC::pollTag(NfcReadResult& out) {
     m5::nfc::a::PICC picc{};
     if (!s_nfcA.request(picc.atqa)) {
         return false;
+    }
+
+    if (outTagSeen) {
+        *outTagSeen = true;
     }
 
     if (!s_nfcA.select(picc)) {
