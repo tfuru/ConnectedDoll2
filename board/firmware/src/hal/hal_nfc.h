@@ -23,7 +23,11 @@ public:
     static bool isInitialized();
 
     /// 非ブロッキングで NFC-A タグを 1 回ポーリングし、検出時に NDEF プリセット ID を読み取る
-    static bool pollTag(NfcReadResult& out);
+    /// outTagSeen を渡すと、クールダウン中や読取途中失敗を含めタグ応答(REQA)があった場合 true を返す
+    static bool pollTag(NfcReadResult& out, bool* outTagSeen = nullptr);
+
+    /// REQA のみで NFC-A タグの有無を軽量プローブ（約4ms。再生中の割り込み判定向け、HALT中タグは起こさない）
+    static bool probeTagPresent();
 
     /// Deep Sleep 突入前に ST25R3916 の RF 出力を停止し Power-Down 状態へ移行する
     static void sleep();

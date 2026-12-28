@@ -11,10 +11,38 @@
 
 // アイドルタイムアウト設定（無操作時にDeep Sleepへ移行するまでの時間: 60秒）
 const unsigned long IDLE_SLEEP_TIMEOUT_MS = 60000;
-// NFC タグのポーリング間隔 (ms)
+// NFC タグの通常ポーリング間隔 (ms)
 const unsigned long NFC_POLL_INTERVAL_MS = 250;
+// タッチ反応中・保留中・起床直後の高速 NFC ポーリング間隔 (ms)
+const unsigned long NFC_FAST_POLL_INTERVAL_MS = 40;
+// 通常タッチ再生を確定する前の NFC 優先猶予ウィンドウ (ms)
+const unsigned long TOUCH_NFC_DEFER_MS = 180;
+// NFC 検出（または近接応答）後にタッチ誤動作を抑止する保護時間 (ms)
+const unsigned long NFC_TOUCH_GUARD_MS = 1500;
+// ボタン再生中に NFC 優先割り込みを検知する軽量プローブ間隔 (ms)
+const unsigned long NFC_PLAYBACK_PREEMPT_POLL_MS = 150;
+// GPIO2 起床直後に NFC 高速ポーリングを行うブースト時間 (ms)
+const unsigned long NFC_WAKEUP_BOOST_MS = 1500;
 // NFC 検出時の LED フィードバック表示時間 (ms)
 const unsigned long NFC_LED_FEEDBACK_MS = 300;
+
+enum class PlaybackSource {
+  None,
+  Button,
+  Nfc,
+  Alarm,
+};
+
+PlaybackSource activePlaybackSource = PlaybackSource::None;
+
+// タッチ短押しの NFC 優先保留状態
+bool pendingButtonShortPress = false;
+unsigned long pendingButtonPressMs = 0;
+
+// NFC ポーリング制御状態
+bool nfcImmediatePollRequested = false;
+bool nfcWakeupBoostActive = false;
+unsigned long nfcWakeupBoostUntil = 0;
 
 // 音量の前回比率
 float lastVolumeRatio = -1.0f;
@@ -47,17 +75,22 @@ void startModeLedFeedback(uint8_t r, uint8_t g, uint8_t b, uint8_t blinks) {
   modeFeedbackBlinks = blinks;
 }
 
-void triggerButtonPlayback() {
+bool triggerButtonPlayback() {
   Serial.println("Triggering button playback (/trigger.wav or /trigger.mp3)...");
   if (HAL_SD::fileExists("/trigger.wav")) {
     AudioPlayer::playMP3("/trigger.wav");
+    activePlaybackSource = PlaybackSource::Button;
+    return true;
   } else if (HAL_SD::fileExists("/trigger.mp3")) {
     AudioPlayer::playMP3("/trigger.mp3");
+    activePlaybackSource = PlaybackSource::Button;
+    return true;
   } else {
     Serial.println("Error: trigger file (/trigger.wav or /trigger.mp3) not found on SD card.");
     // エラー表示としてLEDを一時的に赤く点灯
     HAL_IO::setLEDColor(100, 0, 0);
     delay(300);
+    return false;
   }
 }
 
@@ -72,11 +105,13 @@ bool triggerNfcPresetPlayback(const std::string& presetUuid) {
   if (HAL_SD::fileExists(wavPath.c_str())) {
     Serial.printf("[NFC] Playing UUID audio: %s\n", wavPath.c_str());
     AudioPlayer::playMP3(wavPath.c_str());
+    activePlaybackSource = PlaybackSource::Nfc;
     return true;
   }
   if (HAL_SD::fileExists(mp3Path.c_str())) {
     Serial.printf("[NFC] Playing UUID audio: %s\n", mp3Path.c_str());
     AudioPlayer::playMP3(mp3Path.c_str());
+    activePlaybackSource = PlaybackSource::Nfc;
     return true;
   }
 
@@ -85,9 +120,46 @@ bool triggerNfcPresetPlayback(const std::string& presetUuid) {
   return false;
 }
 
+void suppressTouchForNfcPriority() {
+  pendingButtonShortPress = false;
+  HAL_IO::suppressTouchFor(NFC_TOUCH_GUARD_MS);
+}
+
+void handleDetectedNfcTag(const NfcReadResult& tag) {
+  HAL_Power::resetIdleTimer();
+  suppressTouchForNfcPriority();
+
+  if (tag.presetValid) {
+    Serial.println("[NFC] Preset Tag detected!");
+    Serial.printf("  Card Type   : %s\n", tag.cardType.c_str());
+    Serial.printf("  Tag UID     : %s\n", tag.uid.c_str());
+    Serial.printf("  Preset UUID : %s\n", tag.presetUuid.c_str());
+    Serial.printf("  Preset Name : %s\n", tag.presetName.c_str());
+
+    if (triggerNfcPresetPlayback(tag.presetUuid)) {
+      startNfcLedFeedback(0, 80, 0);   // 緑: 対応音声を再生開始
+    } else {
+      startNfcLedFeedback(100, 0, 0);  // 赤: UUIDに対応する音声ファイル未転送
+    }
+  } else {
+    Serial.println("[NFC] Non-preset Tag detected");
+    Serial.printf("  Card Type   : %s\n", tag.cardType.c_str());
+    Serial.printf("  Tag UID     : %s\n", tag.uid.c_str());
+    if (!tag.note.empty()) {
+      Serial.printf("  Note        : %s\n", tag.note.c_str());
+    }
+    if (!tag.rawHexPreview.empty()) {
+      Serial.printf("  Page4-7 Hex : %s\n", tag.rawHexPreview.c_str());
+    }
+    startNfcLedFeedback(80, 40, 0);    // 黄橙: プリセット以外のタグ
+  }
+}
+
 void setup() {
   Serial.begin(115200);
-  delay(500);
+  // スリープ復帰理由を先に確認し、GPIO起床時（NFCタッチ連動含む）は起動待ちを短縮する
+  esp_sleep_wakeup_cause_t wakeup_reason = HAL_Power::getWakeupCause();
+  delay(wakeup_reason == ESP_SLEEP_WAKEUP_GPIO ? 50 : 500);
   Serial.println("=========================================");
   Serial.println("Starting ConnectedDoll2 Audio Stand Board");
   Serial.println("=========================================");
@@ -111,18 +183,24 @@ void setup() {
   AudioPlayer::init();
   AlarmManager::init();
 
-  // スリープ復帰理由の確認
-  esp_sleep_wakeup_cause_t wakeup_reason = HAL_Power::getWakeupCause();
+  // スリープ復帰理由のハンドリング
   Serial.printf("[Power] Wakeup reason: %d\n", wakeup_reason);
 
   if (wakeup_reason == ESP_SLEEP_WAKEUP_GPIO) {
-    Serial.println("[Power] Woken up by Tact Switch (GPIO2) - Audio playback skipped on wakeup.");
+    Serial.println("[Power] Woken up by Tact Switch / Touch (GPIO2) - Enabling immediate NFC check.");
+    nfcImmediatePollRequested = true;
+    nfcWakeupBoostActive = true;
+    nfcWakeupBoostUntil = millis() + NFC_WAKEUP_BOOST_MS;
   } else if (wakeup_reason == ESP_SLEEP_WAKEUP_TIMER) {
     Serial.println("[Power] Woken up by RTC Timer Alarm!");
     DateTime now = HAL_RTC::getCurrentTime();
     AlarmManager::update(now);
+    if (AudioPlayer::isPlaying()) {
+      activePlaybackSource = PlaybackSource::Alarm;
+    }
   } else {
     Serial.println("[Power] Normal boot / Power-on reset.");
+    nfcImmediatePollRequested = true;
   }
 
   // BLEサーバー起動
@@ -142,6 +220,10 @@ void loop() {
   AudioPlayer::update();
   BLEManager::processTransferBuffer();
 
+  if (!AudioPlayer::isPlaying()) {
+    activePlaybackSource = PlaybackSource::None;
+  }
+
   // 音声再生中・BLE接続中・ファイル転送中・ボタン長押し中・スリープ抑止中（USBホスト接続/常時起動モード）はアイドルタイマーを常時リセット
   const bool usbConnected = HAL_Power::isUsbHostConnected();
   static bool lastUsbConnected = false;
@@ -156,7 +238,7 @@ void loop() {
 
   if (AudioPlayer::isPlaying() || BLEManager::isConnected() ||
       BLEManager::isTransferringFile() || HAL_IO::isButtonHeld() ||
-      HAL_Power::isSleepInhibited()) {
+      pendingButtonShortPress || HAL_Power::isSleepInhibited()) {
     HAL_Power::resetIdleTimer();
   }
 
@@ -264,8 +346,62 @@ void loop() {
     }
   }
 
+  // --- NFC タグ読み取り（NFC 優先：タッチ判定より先に評価） ---
+  const unsigned long nowMs = millis();
+  if (nfcWakeupBoostActive && static_cast<long>(nowMs - nfcWakeupBoostUntil) >= 0) {
+    nfcWakeupBoostActive = false;
+  }
+
+  static bool lastTouchRawActive = false;
+  const bool touchRawActive = HAL_IO::isTouchRawActive();
+  if (touchRawActive && !lastTouchRawActive) {
+    // タッチセンサーが反応した瞬間に即時 NFC プローブを要求する
+    nfcImmediatePollRequested = true;
+  }
+  lastTouchRawActive = touchRawActive;
+
+  static unsigned long lastNfcPoll = 0;
+  static unsigned long lastPreemptProbe = 0;
+
+  if (HAL_NFC::isInitialized() && !BLEManager::isTransferringFile()) {
+    if (!AudioPlayer::isPlaying()) {
+      const bool fastPollMode = touchRawActive || pendingButtonShortPress || nfcWakeupBoostActive;
+      const unsigned long pollInterval = fastPollMode ? NFC_FAST_POLL_INTERVAL_MS : NFC_POLL_INTERVAL_MS;
+
+      if (nfcImmediatePollRequested || (nowMs - lastNfcPoll >= pollInterval)) {
+        nfcImmediatePollRequested = false;
+        lastNfcPoll = nowMs;
+        NfcReadResult tag;
+        bool tagSeen = false;
+        if (HAL_NFC::pollTag(tag, &tagSeen)) {
+          handleDetectedNfcTag(tag);
+        } else if (tagSeen) {
+          // クールダウン中・読取リトライ中でもタグ近接があればタッチ誤動作を抑止
+          suppressTouchForNfcPriority();
+        }
+      }
+    } else if (activePlaybackSource == PlaybackSource::Button &&
+               (nowMs - lastPreemptProbe >= NFC_PLAYBACK_PREEMPT_POLL_MS)) {
+      // 案C: 通常タッチ再生中に NFC タグが後から届いた場合、軽量 REQA で検知して NFC を優先割り込み
+      lastPreemptProbe = nowMs;
+      if (HAL_NFC::probeTagPresent()) {
+        Serial.println("[NFC] Tag detected during button playback - preempting with NFC!");
+        suppressTouchForNfcPriority();
+        AudioPlayer::stop();
+        activePlaybackSource = PlaybackSource::None;
+        lastNfcPoll = millis();
+        NfcReadResult tag;
+        bool tagSeen = false;
+        if (HAL_NFC::pollTag(tag, &tagSeen)) {
+          handleDetectedNfcTag(tag);
+        }
+      }
+    }
+  }
+
   // --- タクトスイッチ 3秒長押しによる Deep Sleep 無効（常時起動モード）ON/OFF トグル ---
   if (HAL_IO::isLongPressed()) {
+    pendingButtonShortPress = false;
     HAL_Power::resetIdleTimer();
     const bool sleepDisabled = HAL_Power::toggleDeepSleepDisabled();
     if (sleepDisabled) {
@@ -277,53 +413,50 @@ void loop() {
     }
   }
 
-  // --- タクトスイッチ短押しによる特定ファイル再生 (WAV優先、次点でMP3) / 再生中停止 ---
+  // --- タクトスイッチ / タッチセンサー短押し処理（NFC 優先遅延確定付き） ---
   if (HAL_IO::isKeyPressed()) {
     HAL_Power::resetIdleTimer();
     if (AudioPlayer::isPlaying()) {
+      pendingButtonShortPress = false;
       Serial.println("Button Pressed while playing! Stopping playback...");
       AudioPlayer::stop();
+      activePlaybackSource = PlaybackSource::None;
+    } else if (HAL_NFC::isInitialized() && !BLEManager::isTransferringFile()) {
+      // 案A: タッチ直後の NFC 優先猶予ウィンドウ中は再生開始を保留し高速プローブで NFC を待つ
+      pendingButtonShortPress = true;
+      pendingButtonPressMs = millis();
+      nfcImmediatePollRequested = true;
     } else {
       Serial.println("Button Pressed! Triggering playback...");
       triggerButtonPlayback();
     }
   }
 
-  // --- NFC タグ読み取り（UUID に紐づく /nfc/<uuid>.wav(.mp3) を再生） ---
-  // シングルコアでの音飛び・BLE 転送欠落を防ぐため、再生中・転送中はポーリングを休止する
-  static unsigned long lastNfcPoll = 0;
-  if (HAL_NFC::isInitialized() &&
-      !BLEManager::isTransferringFile() &&
-      !AudioPlayer::isPlaying() &&
-      (millis() - lastNfcPoll >= NFC_POLL_INTERVAL_MS)) {
-    lastNfcPoll = millis();
-    NfcReadResult tag;
-    if (HAL_NFC::pollTag(tag)) {
-      HAL_Power::resetIdleTimer();
+  // --- 保留中のタッチ短押しを NFC 優先ウィンドウ経過後に確定 ---
+  if (pendingButtonShortPress) {
+    if (AudioPlayer::isPlaying() || HAL_IO::isTouchSuppressed()) {
+      pendingButtonShortPress = false;
+    } else if ((millis() - pendingButtonPressMs) >= TOUCH_NFC_DEFER_MS) {
+      // 確定直前に最終 NFC チェックを行い、タグがいれば NFC を優先する
+      bool nfcWon = false;
+      if (HAL_NFC::isInitialized() && !BLEManager::isTransferringFile()) {
+        lastNfcPoll = millis();
+        NfcReadResult tag;
+        bool tagSeen = false;
+        if (HAL_NFC::pollTag(tag, &tagSeen)) {
+          handleDetectedNfcTag(tag);
+          nfcWon = true;
+        } else if (tagSeen) {
+          suppressTouchForNfcPriority();
+          nfcWon = true;
+        }
+      }
 
-      if (tag.presetValid) {
-        Serial.println("[NFC] Preset Tag detected!");
-        Serial.printf("  Card Type   : %s\n", tag.cardType.c_str());
-        Serial.printf("  Tag UID     : %s\n", tag.uid.c_str());
-        Serial.printf("  Preset UUID : %s\n", tag.presetUuid.c_str());
-        Serial.printf("  Preset Name : %s\n", tag.presetName.c_str());
-
-        if (triggerNfcPresetPlayback(tag.presetUuid)) {
-          startNfcLedFeedback(0, 80, 0);   // 緑: 対応音声を再生開始
-        } else {
-          startNfcLedFeedback(100, 0, 0);  // 赤: UUIDに対応する音声ファイル未転送
-        }
-      } else {
-        Serial.println("[NFC] Non-preset Tag detected");
-        Serial.printf("  Card Type   : %s\n", tag.cardType.c_str());
-        Serial.printf("  Tag UID     : %s\n", tag.uid.c_str());
-        if (!tag.note.empty()) {
-          Serial.printf("  Note        : %s\n", tag.note.c_str());
-        }
-        if (!tag.rawHexPreview.empty()) {
-          Serial.printf("  Page4-7 Hex : %s\n", tag.rawHexPreview.c_str());
-        }
-        startNfcLedFeedback(80, 40, 0);    // 黄橙: プリセット以外のタグ
+      if (!nfcWon) {
+        pendingButtonShortPress = false;
+        HAL_Power::resetIdleTimer();
+        Serial.println("Button Pressed (confirmed after NFC priority window)! Triggering playback...");
+        triggerButtonPlayback();
       }
     }
   }
@@ -335,7 +468,11 @@ void loop() {
     DateTime now = HAL_RTC::getCurrentTime();
 
     // 複数スロットアラームの監視とトリガー
+    const bool wasPlayingBeforeAlarm = AudioPlayer::isPlaying();
     AlarmManager::update(now);
+    if (!wasPlayingBeforeAlarm && AudioPlayer::isPlaying()) {
+      activePlaybackSource = PlaybackSource::Alarm;
+    }
 
     // 10秒ごとにシリアルへ時刻と現在のアラーム設定を表示するデバッグログ
     static int debugTick = 0;

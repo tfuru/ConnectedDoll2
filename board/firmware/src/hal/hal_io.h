@@ -18,6 +18,10 @@ public:
   static bool isKeyPressed();
   static bool isLongPressed();
   static bool isButtonHeld();
+  static bool isTouchRawActive();
+  static void suppressCurrentTouch();
+  static void suppressTouchFor(unsigned long durationMs);
+  static bool isTouchSuppressed();
   static float readVolume(); // 0.0 ~ 1.0
   static void setLEDColor(uint8_t r, uint8_t g, uint8_t b);
   static void setLEDBrightness(uint8_t brightness);
@@ -39,8 +43,10 @@ private:
   static bool longPressHandled;
   static bool shortPressEvent;
   static bool longPressEvent;
+  static bool suppressActive;
   static unsigned long lastRawChangeMs;
   static unsigned long pressStartMs;
+  static unsigned long suppressUntilMs;
   static const unsigned long debounceDelay = 40;     // デバウンス閾値 (ms)
   static const unsigned long longPressDelay = 3000;  // 長押し判定時間 (ms)
 };
